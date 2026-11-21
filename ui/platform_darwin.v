@@ -63,8 +63,8 @@ fn native_set_app_badge(count int) bool {
 	if tile == unsafe { nil } {
 		return false
 	}
-	label := if count <= 0 { '' } else { count.str() }
-	macos.msg_void1(tile, 'setBadgeLabel:', macos.nsstring(label))
+	badge_label := if count <= 0 { '' } else { count.str() }
+	macos.msg_void1(tile, 'setBadgeLabel:', macos.nsstring(badge_label))
 	return true
 }
 
@@ -85,7 +85,7 @@ fn native_open_url(url string) bool {
 	if target == unsafe { nil } {
 		return false
 	}
-	return macos.msg_bool_id(workspace, 'openURL:', target)
+	return darwin_msg_bool_id(workspace, 'openURL:', target)
 }
 
 // The share sheet picker anchors to a view the shared layer does not own, so

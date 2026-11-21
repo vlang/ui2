@@ -99,11 +99,11 @@ fn walk_style_animations(current Element, ancestor_sheets []Stylesheet, now i64,
 	if current.id.len > 0 {
 		seen[current.id] = true
 		mut runtime := animation_runtime()
-		mut state := runtime.style_runs[current.id] or { StyleElementAnimations{} }
+		mut anim_state := runtime.style_runs[current.id] or { StyleElementAnimations{} }
 		mut covered := map[string]bool{}
 		if old_el := g_style_prev_elements[current.id] {
 			displayed, _ := apply_style_animation_node(old_el, now)
-			state = runtime.style_runs[current.id] or { state }
+			anim_state = runtime.style_runs[current.id] or { anim_state }
 			for spec in current.style_transitions {
 				props := if spec.properties.len == 0 || spec.properties == ['all'] {
 					all_animatable_properties()
@@ -115,10 +115,10 @@ fn walk_style_animations(current Element, ancestor_sheets []Stylesheet, now i64,
 				}
 				for target in changed_transition_targets(old_el, current, spec) {
 					if spec.duration <= 0 {
-						state.transitions.delete(target.name)
+						anim_state.transitions.delete(target.name)
 						continue
 					}
-					state.transitions[target.name] = StyleTransitionRun{
+					anim_state.transitions[target.name] = StyleTransitionRun{
 						start:      style_property_value(displayed, target.name)
 						target:     target
 						spec:       spec
@@ -128,9 +128,9 @@ fn walk_style_animations(current Element, ancestor_sheets []Stylesheet, now i64,
 				}
 			}
 		}
-		for name, _ in state.transitions {
+		for name, _ in anim_state.transitions {
 			if name !in covered {
-				state.transitions.delete(name)
+				anim_state.transitions.delete(name)
 				changed = true
 			}
 		}
@@ -142,26 +142,26 @@ fn walk_style_animations(current Element, ancestor_sheets []Stylesheet, now i64,
 				continue
 			}
 			mut found := false
-			for previous_index, previous in state.animations {
+			for previous_index, previous in anim_state.animations {
 				if previous_index in used || previous.name != spec.name { continue }
 				used[previous_index] = true
-				mut run := StyleKeyframeRun{ ...previous, slot: slot }
+				mut kf_run := StyleKeyframeRun{ ...previous, slot: slot }
 				if previous.spec != spec {
-					run.finished = false
+					kf_run.finished = false
 					changed = true
 				}
 				paused := spec.play_state == 'paused'
-				if paused && !run.paused {
-					run.paused_at = now
+				if paused && !kf_run.paused {
+					kf_run.paused_at = now
 					changed = true
 				}
-				if !paused && run.paused {
-					run.started_at += now - run.paused_at
+				if !paused && kf_run.paused {
+					kf_run.started_at += now - kf_run.paused_at
 					changed = true
 				}
-				run.paused = paused
-				run.spec = spec
-				next << run
+				kf_run.paused = paused
+				kf_run.spec = spec
+				next << kf_run
 				found = true
 				break
 			}
@@ -181,10 +181,10 @@ fn walk_style_animations(current Element, ancestor_sheets []Stylesheet, now i64,
 				changed = true
 			}
 		}
-		if next.len != state.animations.len { changed = true }
-		state.animations = next
-		if state.animations.len > 0 || state.transitions.len > 0 {
-			runtime.style_runs[current.id] = state
+		if next.len != anim_state.animations.len { changed = true }
+		anim_state.animations = next
+		if anim_state.animations.len > 0 || anim_state.transitions.len > 0 {
+			runtime.style_runs[current.id] = anim_state
 		} else {
 			runtime.style_runs.delete(current.id)
 		}
@@ -284,6 +284,7 @@ fn build_keyframe_tracks(sheets []Stylesheet, kf StyleKeyframes, declared Elemen
 	return tracks
 }
 
+@[markused]
 fn keyframe_targets(sheets []Stylesheet, stop StyleKeyframe) []AnimationProperty {
 	return keyframe_targets_for_element(sheets, stop, Element{})
 }
@@ -364,56 +365,56 @@ fn style_apply_property_pair(el Element, from AnimationProperty, to AnimationPro
 // Called under the animation runtime mutex, alongside the imperative pass.
 fn apply_style_animation_node(declared Element, now i64) (Element, bool) {
 	mut runtime := animation_runtime()
-	mut state := runtime.style_runs[declared.id] or { return declared, false }
+	mut anim_state := runtime.style_runs[declared.id] or { return declared, false }
 	mut out := declared
-	for i in 0 .. state.animations.len {
-		mut run := state.animations[i]
-		position, contributes, finished := style_keyframe_position(run, now)
-		run.finished = finished
-		state.animations[i] = run
+	for i in 0 .. anim_state.animations.len {
+		mut kf_run := anim_state.animations[i]
+		position, contributes, finished := style_keyframe_position(kf_run, now)
+		kf_run.finished = finished
+		anim_state.animations[i] = kf_run
 		if !contributes { continue }
-		for track in run.tracks {
+		for track in kf_run.tracks {
 			for stop in 1 .. track.stops.len {
 				left := track.stops[stop - 1]
 				right := track.stops[stop]
 				if position > right.at && stop < track.stops.len - 1 { continue }
 				progress := unit_clamp((position - left.at) / (right.at - left.at))
-				eased := apply_animation_transition(Animation{ transition: run.spec.timing, transition_fn: run.spec.timing_fn }, progress)
+				eased := apply_animation_transition(Animation{ transition: kf_run.spec.timing, transition_fn: kf_run.spec.timing_fn }, progress)
 				out = style_apply_property_pair(out, left.value, right.value, eased)
 				break
 			}
 		}
 	}
 	// CSS transitions have precedence over keyframe animation values.
-	for name, run in state.transitions {
+	for name, run in anim_state.transitions {
 		elapsed := f64(now - run.started_at) / 1000.0 - run.spec.delay
 		if elapsed >= run.spec.duration {
-			state.transitions.delete(name)
+			anim_state.transitions.delete(name)
 			continue
 		}
 		progress := unit_clamp(elapsed / run.spec.duration)
 		eased := apply_animation_transition(Animation{ transition: run.spec.timing, transition_fn: run.spec.timing_fn }, progress)
 		out = style_apply_property_pair(out, run.start, run.target, eased)
 	}
-	runtime.style_runs[declared.id] = state
+	runtime.style_runs[declared.id] = anim_state
 	return out, true
 }
 
 fn style_animation_needs_frame(id string) bool {
 	runtime := animation_runtime()
-	state := runtime.style_runs[id] or { return false }
-	return state.transitions.len > 0 || state.animations.any(!it.paused && !it.finished)
+	anim_state := runtime.style_runs[id] or { return false }
+	return anim_state.transitions.len > 0 || anim_state.animations.any(!it.paused && !it.finished)
 }
 
 fn style_animations_need_frames(now i64) bool {
 	runtime := animation_runtime()
-	for _, state in runtime.style_runs {
-		for _, run in state.transitions {
+	for _, anim_state in runtime.style_runs {
+		for _, run in anim_state.transitions {
 			if f64(now - run.started_at) <= (run.spec.duration + run.spec.delay) * 1000 + 34 {
 				return true
 			}
 		}
-		for run in state.animations {
+		for run in anim_state.animations {
 			if run.paused || run.finished { continue }
 			if run.spec.infinite || f64(now - run.started_at) <= (run.spec.duration * run.spec.iteration_count + run.spec.delay) * 1000 + 34 {
 				return true
