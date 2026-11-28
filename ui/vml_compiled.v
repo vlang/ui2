@@ -82,7 +82,7 @@ fn vml_decode_hex(value string) !string {
 	return decoded.bytestr()
 }
 
-fn vml_dispatch_compiled[T](mut model T, name string, arguments []string) ! {
+pub fn vml_dispatch_compiled[T](mut model T, name string, arguments []string) ! {
 	$for method in T.methods {
 		if method.name == name {
 			$if method.is_pub && method.typ is fn() {

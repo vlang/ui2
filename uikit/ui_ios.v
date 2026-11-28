@@ -138,6 +138,13 @@ pub fn run(build_screen BuildFn, event_handler EventFn) {
 	}
 }
 
+// run_window_with_options starts the application honoring the portable fields
+// of WindowOptions that apply to iOS (none of the geometry knobs do — the
+// system owns the window). Renderer-specific knobs are ignored.
+pub fn run_window_with_options(_opts WindowOptions, build_screen BuildFn, event_handler EventFn) {
+	run(build_screen, event_handler)
+}
+
 pub fn refresh() {
 	if g_root_view == unsafe { nil } || voidptr(g_build_screen) == unsafe { nil } {
 		return
@@ -371,8 +378,6 @@ pub fn dismiss_keyboard() {
 		macos.msg_void_bool(g_root_view, 'endEditing:', true)
 	}
 }
-
-
 
 pub fn start_barcode_scan() {
 	if g_root_vc == unsafe { nil } {

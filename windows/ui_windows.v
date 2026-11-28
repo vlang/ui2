@@ -722,6 +722,15 @@ pub fn run_window(title string, width int, height int, build_fn BuildFn, event_f
 	run_window_with_min_size(title, width, height, 0, 0, build_fn, event_fn)
 }
 
+// run_window_with_options opens the window honoring the portable fields of
+// WindowOptions (title, size, minimum size). Renderer-specific knobs
+// (sample_count, refresh, gl_load, background) belong to the custom renderer
+// and are ignored here.
+pub fn run_window_with_options(opts WindowOptions, build_fn BuildFn, event_fn EventFn) {
+	run_window_with_min_size(opts.title, opts.width, opts.height, opts.min_width,
+		opts.min_height, build_fn, event_fn)
+}
+
 fn run_window_with_min_size(title string, width int, height int, min_width int, min_height int, build_fn BuildFn, event_fn EventFn) {
 	mut st := windows_state()
 	st.build_screen = build_fn
@@ -2544,11 +2553,12 @@ fn ui2_windows_cursor(hwnd voidptr) int {
 @[export: 'ui2_windows_control_pointer']
 fn ui2_windows_control_pointer(hwnd voidptr, message u32, local_x int, local_y int) {
 	mut st := windows_state()
+	mut root_point := voidptr(u64(hwnd))
 	mut x := local_x
 	mut y := local_y
-	C.ui2_win_point_to_root(hwnd, st.root, &x, &y)
+	C.ui2_win_point_to_root(root_point, st.root, &x, &y)
 	if message == win_wm_lbutton_down {
-		mut target := hwnd
+		mut target := root_point
 		mut binding := WindowsPointerBinding{}
 		for target != unsafe { nil } {
 			handle := windows_handle_id(target)

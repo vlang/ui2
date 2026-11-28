@@ -345,7 +345,7 @@ fn calendar_long_label(d CalendarDate) string {
 }
 
 // datetime_inset shrinks a frame by dx and dy on each side, never below zero.
-fn datetime_inset(frame Rect, dx f64, dy f64) Rect {
+pub fn datetime_inset(frame Rect, dx f64, dy f64) Rect {
 	x := math.min(dx, frame.width / 2)
 	y := math.min(dy, frame.height / 2)
 	return rect(frame.x + x, frame.y + y, frame.width - 2 * x, frame.height - 2 * y)

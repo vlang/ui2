@@ -234,6 +234,15 @@ pub fn run_window(title string, width int, height int, build_fn BuildFn, event_f
 	run_window_with_min_size(title, width, height, 0, 0, build_fn, event_fn)
 }
 
+// run_window_with_options opens the window honoring the portable fields of
+// WindowOptions (title, size, minimum size). Renderer-specific knobs
+// (sample_count, refresh, gl_load, background) belong to the custom renderer
+// and are ignored here.
+pub fn run_window_with_options(opts WindowOptions, build_fn BuildFn, event_fn EventFn) {
+	run_window_with_min_size(opts.title, opts.width, opts.height, opts.min_width,
+		opts.min_height, build_fn, event_fn)
+}
+
 fn run_window_with_min_size(title string, width int, height int, min_width int, min_height int, build_fn BuildFn, event_fn EventFn) {
 	mut st := state()
 	st.build_screen = build_fn
