@@ -18,11 +18,26 @@
 #endif
 
 #include <windows.h>
-#ifdef __TINYC__
-// V's bundled tcc has no commctrl.h, and its winuser.h predates a metric used below.
+// A compiler without __has_include must never see a call of it: an #if line is parsed
+// whole, also the side of an && that is not evaluated (V 0.5.2's tcc says "function
+// pointer expected"). So the question is asked on a line of its own.
+#ifdef __has_include
+#if __has_include(<commctrl.h>)
+#define UI2_TCC_HAS_COMMCTRL_HEADER 1
+#endif
+#endif
+#if defined(__TINYC__) && !defined(UI2_TCC_HAS_COMMCTRL_HEADER)
+// A tcc whose winapi set has no commctrl.h (V's bundled tcc before vlang/tccbin's Win32 GUI
+// series): the names used from it are declared there.
 #include "tcc_compat_windows.h"
 #else
 #include <commctrl.h>
+#endif
+// A winuser.h that predates this metric (tcc's) is a separate question from whether there
+// is a commctrl.h: a tcc with the one and without the other took the branch above that does
+// not read the compat header, and the name below was undeclared. The SDK's value.
+#ifndef SM_CXPADDEDBORDER
+#define SM_CXPADDEDBORDER 92
 #endif
 
 // The main window is this process's visible, unowned top-level window: ui2's own
