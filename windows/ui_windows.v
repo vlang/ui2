@@ -722,6 +722,15 @@ pub fn run_window(title string, width int, height int, build_fn BuildFn, event_f
 	run_window_with_min_size(title, width, height, 0, 0, build_fn, event_fn)
 }
 
+// run_window_with_options opens the window honoring the portable fields of
+// WindowOptions (title, size, minimum size). Renderer-specific knobs
+// (sample_count, refresh, gl_load, background) belong to the custom renderer
+// and are ignored here.
+pub fn run_window_with_options(opts WindowOptions, build_fn BuildFn, event_fn EventFn) {
+	run_window_with_min_size(opts.title, opts.width, opts.height, opts.min_width,
+		opts.min_height, build_fn, event_fn)
+}
+
 fn run_window_with_min_size(title string, width int, height int, min_width int, min_height int, build_fn BuildFn, event_fn EventFn) {
 	mut st := windows_state()
 	st.build_screen = build_fn
@@ -762,6 +771,7 @@ fn run_window_with_min_size(title string, width int, height int, min_width int, 
 	C.ui2_win_shutdown_accessibility()
 }
 
+	$if !ui2_headless ? {
 pub fn refresh() {
 	mut st := windows_state()
 	if st.root == unsafe { nil } || st.rendering || voidptr(st.build_screen) == unsafe { nil } {
@@ -806,6 +816,7 @@ pub fn refresh() {
 	// Content can move under a cursor that stays put.
 	windows_update_hover()
 }
+	}
 
 pub fn request_refresh() {
 	st := windows_state()
@@ -888,6 +899,7 @@ pub fn set_window_title(title string) {
 	}
 }
 
+	$if !ui2_headless ? {
 pub fn text(id string) string {
 	st := windows_state()
 	hwnd := st.views[id] or { return '' }
@@ -897,7 +909,9 @@ pub fn text(id string) string {
 	}
 	return windows_native_text(hwnd)
 }
+	}
 
+	$if !ui2_headless ? {
 pub fn set_text(id string, value string) {
 	mut st := windows_state()
 	outer := st.views[id] or { return }
@@ -920,7 +934,9 @@ pub fn set_text(id string, value string) {
 	}
 	st.rendering = was_rendering
 }
+	}
 
+	$if !ui2_headless ? {
 pub fn slider_value(id string) f64 {
 	st := windows_state()
 	hwnd := st.views[id] or { return 0 }
@@ -930,6 +946,7 @@ pub fn slider_value(id string) f64 {
 	spec := st.slider_specs[windows_handle_id(hwnd)] or { return 0 }
 	return windows_snap_slider_value(hwnd, spec)
 }
+	}
 
 pub fn set_slider_value(id string, value f64) {
 	st := windows_state()
@@ -1143,11 +1160,13 @@ pub fn insert_text_area_text(id string, value string) {
 	unsafe { free(wide_value) }
 }
 
+	$if !ui2_headless ? {
 pub fn scroll_offset(id string) f64 {
 	st := windows_state()
 	key := st.view_keys[id] or { return 0 }
 	return f64(st.scroll_positions[key] or { 0 })
 }
+	}
 
 // scroll_horizontal_offset returns how far a Scroll element is scrolled sideways. It
 // stays zero for one whose scroll_mode leaves the horizontal axis out.
@@ -2534,11 +2553,12 @@ fn ui2_windows_cursor(hwnd voidptr) int {
 @[export: 'ui2_windows_control_pointer']
 fn ui2_windows_control_pointer(hwnd voidptr, message u32, local_x int, local_y int) {
 	mut st := windows_state()
+	mut root_point := voidptr(u64(hwnd))
 	mut x := local_x
 	mut y := local_y
-	C.ui2_win_point_to_root(hwnd, st.root, &x, &y)
+	C.ui2_win_point_to_root(root_point, st.root, &x, &y)
 	if message == win_wm_lbutton_down {
-		mut target := hwnd
+		mut target := root_point
 		mut binding := WindowsPointerBinding{}
 		for target != unsafe { nil } {
 			handle := windows_handle_id(target)

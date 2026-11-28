@@ -29,8 +29,8 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 		if frame_clip.width <= 0 || frame_clip.height <= 0 {
 			return
 		}
-		scale := math.max(f64(ctx.scale), 1.0)
-		geometry := shape_geometry(el, scale)
+		shape_scale := math.max(f64(ctx.scale), 1.0)
+		geometry := shape_geometry(el, shape_scale)
 		style := el.shape_style
 		apply_clip(ctx, frame_clip)
 		if fill := style.fill {
@@ -43,8 +43,8 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 		apply_clip(ctx, clip)
 	}
 
-	fn shape_geometry(el Element, scale f64) ShapeGeometry {
-		signature := shape_signature(el, scale)
+	fn shape_geometry(el Element, shape_scale f64) ShapeGeometry {
+		signature := shape_signature(el, shape_scale)
 		if el.id.len > 0 {
 			if cached := g_shape_geometry[el.id] {
 				if cached.signature == signature {
@@ -53,10 +53,10 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 			}
 		}
 		style := el.shape_style
-		contours := path_flatten(el.path, 0.3 / scale)
+		contours := path_flatten(el.path, 0.3 / shape_scale)
 		mut fill := []PathPoint{}
 		if style.fill != none && style.fill_opacity > 0 {
-			fill = shape_fill_triangles(contours, style.fill_rule, scale)
+			fill = shape_fill_triangles(contours, style.fill_rule, shape_scale)
 		}
 		mut stroke := []PathPoint{}
 		if style.stroke != none && style.stroke_width > 0 && style.stroke_opacity > 0 {
@@ -75,9 +75,9 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 
 	// shape_signature hashes everything the geometry depends on (FNV-1a over the
 	// path's numbers), so a cached shape is rebuilt exactly when it changes.
-	fn shape_signature(el Element, scale f64) u64 {
+	fn shape_signature(el Element, shape_scale f64) u64 {
 		mut h := u64(0xcbf29ce484222325)
-		h = shape_hash_mix(h, math.f64_bits(scale))
+		h = shape_hash_mix(h, math.f64_bits(shape_scale))
 		h = shape_hash_mix(h, math.f64_bits(el.shape_style.stroke_width))
 		h = shape_hash_mix(h, u64(el.shape_style.line_join) << 8 | u64(el.shape_style.line_cap) << 4 | u64(el.shape_style.fill_rule))
 		h = shape_hash_mix(h, u64(if el.shape_style.fill != none { 1 } else { 0 }) | u64(if el.shape_style.stroke != none { 2 } else { 0 }))
@@ -99,7 +99,7 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 	// shape_fill_triangles fills one simple polygon (the usual chart shape) with
 	// triangles, so the multisampled edges come out smooth. Holes and figures that
 	// cross themselves are filled row by row, one device pixel at a time.
-	fn shape_fill_triangles(contours []PathContour, rule FillRule, scale f64) []PathPoint {
+	fn shape_fill_triangles(contours []PathContour, rule FillRule, shape_scale f64) []PathPoint {
 		mut tris := []PathPoint{}
 		if contours.len == 0 {
 			return tris
@@ -121,8 +121,8 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 				bottom = math.max(bottom, p.y)
 			}
 		}
-		step := 1.0 / scale
-		mut row := math.floor(top * scale) / scale
+		step := 1.0 / shape_scale
+		mut row := math.floor(top * shape_scale) / shape_scale
 		for row < bottom {
 			spans := path_fill_spans(contours, rule, row + step / 2)
 			for i := 0; i + 1 < spans.len; i += 2 {
@@ -146,7 +146,7 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 		}
 	}
 
-	fn shape_triangles(ctx &gg.Context, tris []PathPoint, x f64, y f64, scale f64, c gg.Color) {
+	fn shape_triangles(ctx &gg.Context, tris []PathPoint, x f64, y f64, shape_scale f64, c gg.Color) {
 		if tris.len < 3 || c.a == 0 {
 			return
 		}
@@ -156,7 +156,7 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 		im_c4b(ctx, c.r, c.g, c.b, c.a)
 		im_begin_triangles(ctx)
 		for p in tris {
-			im_v2f(ctx, f32((x + p.x) * scale), f32((y + p.y) * scale))
+			im_v2f(ctx, f32((x + p.x) * shape_scale), f32((y + p.y) * shape_scale))
 		}
 		im_end(ctx)
 	}

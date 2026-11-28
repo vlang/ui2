@@ -145,23 +145,23 @@ fn walk_style_animations(current Element, ancestor_sheets []Stylesheet, now i64,
 			for previous_index, previous in state.animations {
 				if previous_index in used || previous.name != spec.name { continue }
 				used[previous_index] = true
-				mut run := StyleKeyframeRun{ ...previous, slot: slot }
+				mut running := StyleKeyframeRun{ ...previous, slot: slot }
 				if previous.spec != spec {
-					run.finished = false
+					running.finished = false
 					changed = true
 				}
 				paused := spec.play_state == 'paused'
-				if paused && !run.paused {
-					run.paused_at = now
+				if paused && !running.paused {
+					running.paused_at = now
 					changed = true
 				}
-				if !paused && run.paused {
-					run.started_at += now - run.paused_at
+				if !paused && running.paused {
+					running.started_at += now - running.paused_at
 					changed = true
 				}
-				run.paused = paused
-				run.spec = spec
-				next << run
+				running.paused = paused
+				running.spec = spec
+				next << running
 				found = true
 				break
 			}
@@ -284,7 +284,7 @@ fn build_keyframe_tracks(sheets []Stylesheet, kf StyleKeyframes, declared Elemen
 	return tracks
 }
 
-fn keyframe_targets(sheets []Stylesheet, stop StyleKeyframe) []AnimationProperty {
+pub fn keyframe_targets(sheets []Stylesheet, stop StyleKeyframe) []AnimationProperty {
 	return keyframe_targets_for_element(sheets, stop, Element{})
 }
 
@@ -367,33 +367,33 @@ fn apply_style_animation_node(declared Element, now i64) (Element, bool) {
 	mut state := runtime.style_runs[declared.id] or { return declared, false }
 	mut out := declared
 	for i in 0 .. state.animations.len {
-		mut run := state.animations[i]
-		position, contributes, finished := style_keyframe_position(run, now)
-		run.finished = finished
-		state.animations[i] = run
+		mut running := state.animations[i]
+		position, contributes, finished := style_keyframe_position(running, now)
+		running.finished = finished
+		state.animations[i] = running
 		if !contributes { continue }
-		for track in run.tracks {
+		for track in running.tracks {
 			for stop in 1 .. track.stops.len {
 				left := track.stops[stop - 1]
 				right := track.stops[stop]
 				if position > right.at && stop < track.stops.len - 1 { continue }
 				progress := unit_clamp((position - left.at) / (right.at - left.at))
-				eased := apply_animation_transition(Animation{ transition: run.spec.timing, transition_fn: run.spec.timing_fn }, progress)
+				eased := apply_animation_transition(Animation{ transition: running.spec.timing, transition_fn: running.spec.timing_fn }, progress)
 				out = style_apply_property_pair(out, left.value, right.value, eased)
 				break
 			}
 		}
 	}
 	// CSS transitions have precedence over keyframe animation values.
-	for name, run in state.transitions {
-		elapsed := f64(now - run.started_at) / 1000.0 - run.spec.delay
-		if elapsed >= run.spec.duration {
+	for name, running in state.transitions {
+		elapsed := f64(now - running.started_at) / 1000.0 - running.spec.delay
+		if elapsed >= running.spec.duration {
 			state.transitions.delete(name)
 			continue
 		}
-		progress := unit_clamp(elapsed / run.spec.duration)
-		eased := apply_animation_transition(Animation{ transition: run.spec.timing, transition_fn: run.spec.timing_fn }, progress)
-		out = style_apply_property_pair(out, run.start, run.target, eased)
+		progress := unit_clamp(elapsed / running.spec.duration)
+		eased := apply_animation_transition(Animation{ transition: running.spec.timing, transition_fn: running.spec.timing_fn }, progress)
+		out = style_apply_property_pair(out, running.start, running.target, eased)
 	}
 	runtime.style_runs[declared.id] = state
 	return out, true

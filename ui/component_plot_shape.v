@@ -577,8 +577,8 @@ pub fn plot_stack(keys []string, values [][]f64, offset PlotStackOffset) []PlotS
 				}
 				continue
 			}
-			scale := if offset == .expand && total != 0 { 1 / total } else { 1.0 }
-			points[i] << PlotStackPoint{up * scale, (up + value) * scale, value}
+			fit_scale := if offset == .expand && total != 0 { 1 / total } else { 1.0 }
+			points[i] << PlotStackPoint{up * fit_scale, (up + value) * fit_scale, value}
 			up += value
 		}
 	}

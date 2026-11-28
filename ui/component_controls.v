@@ -486,9 +486,9 @@ fn checkbox_group_frames(config CheckboxGroupConfig) []Rect {
 		y += row_h
 	}
 	if y > config.frame.height && y > 0 {
-		scale := config.frame.height / y
+		fit_scale := config.frame.height / y
 		for i, frame in frames {
-			frames[i] = rect(frame.x, frame.y * scale, frame.width, frame.height * scale)
+			frames[i] = rect(frame.x, frame.y * fit_scale, frame.width, frame.height * fit_scale)
 		}
 	}
 	return frames

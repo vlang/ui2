@@ -439,70 +439,10 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 		}, build_fn, event_fn)
 	}
 
-// RefreshMode selects how a window decides to redraw.
-//
-// continuous rebuilds and repaints on every vsync, which is what the
-// immediate backend has always done: anything can change between frames, so
-// nothing has to remember to ask for a repaint.
-//
-// on_demand rebuilds only when something asks: window and input events, `after`
-// timers, running animations, and application calls to request_refresh from
-// its own threads. Between those the frame callback draws nothing, Sokol still
-// throttles itself to the display, and the window idles at a fraction of the
-// continuous cost. An application whose frames come from outside the window —
-// a video surface fed by a player, for example — calls request_refresh from
-// the player thread whenever new content is ready.
-//
-// manual suppresses the frame callback between explicit asks, like on_demand
-// did before the frame scheduler took over: refresh and request_refresh wake
-// the loop for exactly one coalesced frame, deadlines and running animations
-// wake their own continuation, and nothing else draws — no per-vsync present,
-// no keep-alive redraw.
-	pub enum RefreshMode {
-	continuous
-	on_demand
-	manual
-	}
+	// RefreshMode and WindowOptions live in window_options.v so every
+	// backend, including the native ones that do not consume every knob,
+	// agrees on the window creation surface.
 
-// WindowOptions carries the window creation knobs run_window_with_options
-// accepts on top of what run_window takes positionally. gl_load scopes which
-// EGL vendor libraries glvnd may load before the window's GL context
-// initializes (Linux only; see GlLoad), and UI2_GL_VENDOR overrides it
-// without a recompile.
-	pub struct WindowOptions {
-	pub:
-		title      string
-		width      int
-		height     int
-		min_width  int
-		min_height int
-	// sample_count is Sokol's antialiasing level for the window's framebuffer.
-	// Flat immediate-mode geometry gains nothing visible from 4x, and weak GPUs
-	// pay the fill rate for it; 1 turns antialiasing off.
-		sample_count int = 4
-		refresh    RefreshMode = .on_demand
-		gl_load    GlLoad = .auto
-	// background keeps the window's frames running while the window is
-	// hidden — iconified, minimized, or parked on another workspace — instead
-	// of suspending the frame coordinator. Nothing is presented while hidden;
-	// the frames exist so the application keeps its own machinery fed: a
-	// custom renderer whose surface is drained inside the frame (a video
-	// player's mpv render call, say) must keep consuming frames, or the
-	// source stalls and playback stops the moment the window is hidden.
-	// Windows that only show UI pay nothing for this — leave it off and a
-	// hidden window suspends, as before.
-		background bool
-	}
-
-// run_window_with_options opens the window with per-application control over
-// the antialiasing level, the refresh mode and the GL vendor scope.
-// run_window and run default the custom renderer to on_demand, where the
-// frame scheduler coalesces asks and leaves the retained tree untouched while
-// nothing is pending; set refresh: .continuous to restore the historical
-// per-vsync rebuild loop. The GL scope is applied before sokol can open its
-// display: glvnd reads the vendor list at the first EGL call, and once a
-// vendor's userspace stack is mapped the memory is spent for the lifetime of
-// the process.
 	pub fn run_window_with_options(opts WindowOptions, build_fn BuildFn, event_fn EventFn) {
 		configure_gl_libraries(opts.gl_load)
 		// A dispatcher retained by an old worker stays attached to its closed window.
@@ -2458,7 +2398,7 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 	}
 
 	fn handle_char_input(ch u32, modifiers u32) {
-		if (g_text_readonly[g_focused_field] or { false }) { return }
+		if g_text_readonly[g_focused_field] or { false } { return }
 		if g_focused_field.len == 0 {
 			return
 		}
@@ -2574,7 +2514,7 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 		if key == .enter || key == .kp_enter {
 			for target in g_hit_targets {
 				if target.id == g_focused_field && target.text_area {
-					if (g_text_readonly[g_focused_field] or { false }) { return }
+					if g_text_readonly[g_focused_field] or { false } { return }
 					editor.insert_text('\n')
 					replace_text_value(g_focused_field, editor.text)
 					replace_text_editor(g_focused_field, editor)
@@ -4160,7 +4100,7 @@ fn page_focused_text_area(direction int) {
 	// Skipping that drew the surface at 1/scale of its frame.
 	// The quad covers exactly the texture's pixels, which are the frame's size
 	// rounded down, so the sampler never reads past the texture's edge.
-	fn draw_gl_surface_quad(ctx &gg.Context, tex GlSurfaceTexture, x f64, y f64, w f64, h f64) {
+	fn draw_gl_surface_quad(ctx &gg.Context, tex GlSurfaceTexture, x f64, y f64, _w f64, _h f64) {
 		s := f64(ctx.scale)
 		x0 := x * s
 		y0 := y * s
@@ -4342,8 +4282,8 @@ fn page_focused_text_area(direction int) {
 			return
 		}
 		r := math.max(0.0, math.min(radius, math.min(w, h) / 2))
-		scale := f64(ctx.scale)
-		segments := int(math.min(math.max(math.sqrt(r * scale) * 1.5, 2), 16))
+		fit_scale := f64(ctx.scale)
+		segments := int(math.min(math.max(math.sqrt(r * fit_scale) * 1.5, 2), 16))
 		mut points := unsafe { g_outline_points }
 		points.clear()
 		rounded_outline(mut points, x, y, w, h, r, segments)
@@ -4354,15 +4294,15 @@ fn page_focused_text_area(direction int) {
 			im_load_alpha(ctx)
 		}
 		im_c4b(ctx, c.r, c.g, c.b, c.a)
-		cx := f32((x + w / 2) * scale)
-		cy := f32((y + h / 2) * scale)
+		cx := f32((x + w / 2) * fit_scale)
+		cy := f32((y + h / 2) * fit_scale)
 		im_begin_triangles(ctx)
 		count := points.len / 2
 		for i in 0 .. count {
 			j := (i + 1) % count
 			im_v2f(ctx, cx, cy)
-			im_v2f(ctx, f32(points[2 * i] * scale), f32(points[2 * i + 1] * scale))
-			im_v2f(ctx, f32(points[2 * j] * scale), f32(points[2 * j + 1] * scale))
+			im_v2f(ctx, f32(points[2 * i] * fit_scale), f32(points[2 * i + 1] * fit_scale))
+			im_v2f(ctx, f32(points[2 * j] * fit_scale), f32(points[2 * j + 1] * fit_scale))
 		}
 		im_end(ctx)
 	}
@@ -4454,7 +4394,7 @@ fn page_focused_text_area(direction int) {
 		stops := gradient_sorted_stops(gradient)
 		line := gradient_line(gradient.angle, w, h)
 		r := math.max(0.0, math.min(radius, math.min(w, h) / 2))
-		scale := f64(ctx.scale)
+		fit_scale := f64(ctx.scale)
 		if r < 0.5 && draw_square_gradient(ctx, x, y, w, h, line, stops, gradient.angle, opacity) {
 			return
 		}
@@ -4464,7 +4404,7 @@ fn page_focused_text_area(direction int) {
 		// its points, so they bunch up where the edge turns fastest.
 		cell_w := math.max(4.0, w / 16)
 		cell_h := math.max(4.0, (h - 2 * r) / 16)
-		arc_rows := int(math.min(math.max(math.sqrt(r * scale) * 1.5, 2), 16))
+		arc_rows := int(math.min(math.max(math.sqrt(r * fit_scale) * 1.5, 2), 16))
 		mut rows := [0.0]
 		if r > 0 {
 			for k in 1 .. arc_rows + 1 {
@@ -4499,10 +4439,10 @@ fn page_focused_text_area(direction int) {
 				xt1 := inset_top + (w - 2 * inset_top) * f1
 				xb0 := inset_bottom + (w - 2 * inset_bottom) * f0
 				xb1 := inset_bottom + (w - 2 * inset_bottom) * f1
-				gradient_vertex(ctx, line, stops, opacity, x, y, xt0, top, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, xt1, top, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, xb1, bottom, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, xb0, bottom, scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, xt0, top, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, xt1, top, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, xb1, bottom, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, xb0, bottom, fit_scale)
 			}
 		}
 		im_end(ctx)
@@ -4513,14 +4453,14 @@ fn page_focused_text_area(direction int) {
 	// box, or one per stop for a horizontal or vertical gradient. It leaves other
 	// gradients to the mesh and reports whether it drew.
 	fn draw_square_gradient(ctx &gg.Context, x f64, y f64, w f64, h f64, line GradientLine, stops []GradientStop, angle f64, opacity f64) bool {
-		scale := f64(ctx.scale)
+		fit_scale := f64(ctx.scale)
 		if stops.len == 2 {
 			im_load_alpha(ctx)
 			im_begin_quads(ctx)
-			gradient_vertex(ctx, line, stops, opacity, x, y, 0, 0, scale)
-			gradient_vertex(ctx, line, stops, opacity, x, y, w, 0, scale)
-			gradient_vertex(ctx, line, stops, opacity, x, y, w, h, scale)
-			gradient_vertex(ctx, line, stops, opacity, x, y, 0, h, scale)
+			gradient_vertex(ctx, line, stops, opacity, x, y, 0, 0, fit_scale)
+			gradient_vertex(ctx, line, stops, opacity, x, y, w, 0, fit_scale)
+			gradient_vertex(ctx, line, stops, opacity, x, y, w, h, fit_scale)
+			gradient_vertex(ctx, line, stops, opacity, x, y, 0, h, fit_scale)
 			im_end(ctx)
 			return true
 		}
@@ -4545,25 +4485,25 @@ fn page_focused_text_area(direction int) {
 				continue
 			}
 			if horizontal {
-				gradient_vertex(ctx, line, stops, opacity, x, y, a * extent, 0, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, b * extent, 0, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, b * extent, h, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, a * extent, h, scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, a * extent, 0, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, b * extent, 0, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, b * extent, h, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, a * extent, h, fit_scale)
 			} else {
-				gradient_vertex(ctx, line, stops, opacity, x, y, 0, a * extent, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, w, a * extent, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, w, b * extent, scale)
-				gradient_vertex(ctx, line, stops, opacity, x, y, 0, b * extent, scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, 0, a * extent, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, w, a * extent, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, w, b * extent, fit_scale)
+				gradient_vertex(ctx, line, stops, opacity, x, y, 0, b * extent, fit_scale)
 			}
 		}
 		im_end(ctx)
 		return true
 	}
 
-	fn gradient_vertex(ctx &gg.Context, line GradientLine, stops []GradientStop, opacity f64, ox f64, oy f64, lx f64, ly f64, scale f64) {
+	fn gradient_vertex(ctx &gg.Context, line GradientLine, stops []GradientStop, opacity f64, ox f64, oy f64, lx f64, ly f64, fit_scale f64) {
 		color, alpha := gradient_color_at(stops, gradient_position(line, lx, ly))
 		im_c4b(ctx, u8((color >> 16) & 0xff), u8((color >> 8) & 0xff), u8(color & 0xff), u8(math.round(alpha * opacity * 255)))
-		im_v2f(ctx, f32((ox + lx) * scale), f32((oy + ly) * scale))
+		im_v2f(ctx, f32((ox + lx) * fit_scale), f32((oy + ly) * fit_scale))
 	}
 
 	fn draw_outline(ctx &gg.Context, x f64, y f64, w f64, h f64, color_hex u32, radius f64) {
@@ -4642,14 +4582,14 @@ fn page_focused_text_area(direction int) {
 		}
 		count := outer.len / 2
 		c := gg.hex(color_hex)
-		scale := f64(ctx.scale)
+		fit_scale := f64(ctx.scale)
 		im_load_alpha(ctx)
 		im_c4b(ctx, c.r, c.g, c.b, c.a)
 		im_begin_triangle_strip(ctx)
 		for i in 0 .. count + 1 {
 			k := i % count
-			im_v2f(ctx, f32(outer[2 * k] * scale), f32(outer[2 * k + 1] * scale))
-			im_v2f(ctx, f32(inner[2 * k] * scale), f32(inner[2 * k + 1] * scale))
+			im_v2f(ctx, f32(outer[2 * k] * fit_scale), f32(outer[2 * k + 1] * fit_scale))
+			im_v2f(ctx, f32(inner[2 * k] * fit_scale), f32(inner[2 * k + 1] * fit_scale))
 		}
 		im_end(ctx)
 	}
@@ -4718,7 +4658,7 @@ fn page_focused_text_area(direction int) {
 		// as one polyline with round caps and joins rather than two gg lines,
 		// whose thick-line path anchors its rect at logical coordinates inside
 		// a rotation set up in device pixels: that left a seam at the elbow
-		// even at scale 1 and displaces the strokes off their endpoints at
+		// even at fit_scale 1 and displaces the strokes off their endpoints at
 		// higher pixel densities.
 		path := path_polyline([
 			path_point(size * 0.26, size * 0.52)
