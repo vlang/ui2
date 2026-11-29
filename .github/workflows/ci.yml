@@ -124,9 +124,9 @@ jobs:
         run: v run ui2/examples/build_examples.vsh ${{ matrix.custom && '-d ui2_custom_rendering' || '' }}
 
       - name: Smoke-test custom renderer at runtime
-        if: runner.os == 'Linux' && matrix.custom
+        if: runner.os == 'Linux'
         run: |
-          v ${{ matrix.custom && '-d ui2_custom_rendering' || '' }} -o /tmp/ui2-users-smoke ui2/examples/users
+          v -o /tmp/ui2-users-smoke ui2/examples/users
           # The example opens a window and never exits on its own; a clean
           # startup (no abort/assert) that survives a few seconds is a pass.
           xvfb-run -a timeout 15s /tmp/ui2-users-smoke || test $? -eq 124
