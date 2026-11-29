@@ -52,7 +52,7 @@ $if windows {
 	// LLVM's import library lets a normal C compiler link to V's DLL. The
 	// export list comes from the bridge, avoiding a separately maintained list.
 	mut exports := ['LIBRARY ui2.dll', 'EXPORTS']
-	for line in os.read_lines(os.join_path(root, 'c', 'api.c.v'))! {
+	for line in os.read_lines(os.join_path(root, 'c', 'api.v'))! {
 		if line.starts_with("@[export: '") { exports << line.all_after("'").all_before("'") }
 	}
 	def_path := os.join_path(build_dir, 'ui2.def')

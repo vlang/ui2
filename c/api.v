@@ -6,7 +6,7 @@ $if !macos && !windows && !linux {
 	$compile_error('the C shared library currently supports macOS, Windows and Linux')
 }
 
-#define UI2_IMPLEMENTATION
+#flag -DUI2_IMPLEMENTATION
 #include "@VMODROOT/c/ui2.h"
 #include <string.h>
 

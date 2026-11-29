@@ -3,10 +3,16 @@ import time
 import ui2
 import sokol.gfx
 
-#flag -lGL
-#flag -DGL_GLEXT_PROTOTYPES
-#include <GL/gl.h>
-#include <GL/glext.h>
+// The example declares every GL entry point it uses itself. Including the
+// system glext.h with GL_GLEXT_PROTOTYPES would redeclare sokol's function
+// pointers and break the build on Windows.
+$if windows {
+	#flag -lopengl32
+	#include <GL/gl.h>
+} $else {
+	#flag -lGL
+	#include <GL/gl.h>
+}
 
 const gl_color_buffer_bit = 0x00004000
 const gl_texture_2d = 0x0de1
