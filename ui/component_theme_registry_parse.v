@@ -889,7 +889,7 @@ pub fn component_theme_set_from_json(source string) !ComponentThemeSet {
 	mut entries := []json2.Any{}
 	if themes := object['themes'] {
 		entries = match themes {
-			[]json2.Any { themes }
+			[]json2.Any { themes.clone() }
 			else { return error('theme JSON "themes" is not an array') }
 		}
 	} else if 'colors' in object {
