@@ -372,10 +372,14 @@ $if ui2_headless ? {
 			} else if length == 127 {
 				mut ext := []u8{len: 8}
 				web_read_exact(client, mut ext, 8) or { break }
-				length = 0
+				// Accumulate in an unsigned type: shifting a signed int can
+				// change its sign, which -W rejects. The length is capped
+				// below, so the conversion back to int is safe.
+				mut wide := u64(0)
 				for b in ext {
-					length = (length << 8) | int(b)
+					wide = (wide << 8) | u64(b)
 				}
+				length = int(wide)
 			}
 			mut mask := []u8{len: 4}
 			if masked {

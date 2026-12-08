@@ -387,6 +387,9 @@ fn box_draws_border(box BoxStyle) bool {
 // inside a view covering the frame, which is what the backend holds and decorates,
 // while the text moves within it. A label with none of those stays the control itself,
 // because a view per label costs a third of a frame in a grid of them.
+// Only the native backends (AppKit, UIKit, Win32) use this; the C renderer
+// does not.
+@[markused]
 fn label_needs_container(el Element) bool {
 	return el.kind == .label && (el.tooltip.len > 0 || el.menu.len > 0
 		|| box_draws_border(el.box))
@@ -541,6 +544,8 @@ fn element_action_id(el Element) string {
 
 // reconciliation_child_key encodes user keys so separators inside a key
 // cannot alias a nested key path.
+// The native backends use this; the web renderer reimplements the same rule.
+@[markused]
 fn reconciliation_child_key(parent string, index int, el Element) string {
 	suffix := if el.key.len > 0 { 'k:' + el.key.bytes().hex() } else { 'i:' + index.str() }
 	return if parent.len == 0 { suffix } else { parent + '/' + suffix }

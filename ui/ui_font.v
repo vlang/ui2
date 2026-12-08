@@ -341,6 +341,8 @@ fn font_bundle_dirs() []string {
 
 // font_bundle_file returns the path of a font file shipped with the application
 // or with ui2 itself, or '' when none of the bundle directories has it.
+// Only the Windows backend loads bundled fonts through this.
+@[markused]
 fn font_bundle_file(file_name string) string {
 	for dir in font_bundle_dirs() {
 		path := os.join_path(dir, file_name)

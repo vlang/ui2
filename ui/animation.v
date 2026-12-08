@@ -780,6 +780,9 @@ fn animation_tree_needs_frame(root Element, runs map[string]AnimationRun) bool {
 	return false
 }
 
+// Native backends apply widget animations through this; the C renderer uses
+// apply_custom_widget_animations instead.
+@[markused]
 fn apply_widget_animations(root Element) Element {
 	return apply_widget_animations_at(root, animation_now_ms())
 }

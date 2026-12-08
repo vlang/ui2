@@ -185,7 +185,7 @@ fn audio_event_kind(kind int) AudioEventKind {
 }
 
 // The bridges call this on the platform's main thread.
-@[export: 'ui2_audio_native_event']
+@[export: 'ui2_audio_native_event'; markused]
 fn audio_native_event(kind int, position_ms int) {
 	event := AudioEvent{
 		kind:        audio_event_kind(kind)
@@ -198,6 +198,8 @@ fn audio_native_event(kind int, position_ms int) {
 }
 
 // Tabs and line breaks separate the fields the bridges exchange.
+// Only the Android media bridge and audio_test.v call this.
+@[markused]
 fn audio_field(text string) string {
 	return text.replace_each(['\t', ' ', '\n', ' ', '\r', ' '])
 }

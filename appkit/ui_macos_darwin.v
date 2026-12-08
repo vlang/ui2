@@ -953,6 +953,8 @@ pub fn text_area_runs(id string) []TextRun {
 	return native_text_view_runs(tv)
 }
 
+// Only text_editor_test.v decodes the raw run format now.
+@[markused]
 fn parse_text_area_runs(raw string) []TextRun {
 	mut runs := []TextRun{}
 	for line in raw.split_into_lines() {
@@ -3313,12 +3315,6 @@ fn native_terminate_app() {
 
 fn native_set_frame(view NativeView, frame NativeRect) {
 	macos.msg_void_rect(view, 'setFrame:', appkit_rect(frame))
-}
-
-fn native_set_background(view NativeView, hex u32) {
-	macos.msg_void_bool(view, 'setWantsLayer:', true)
-	layer := macos.msg_id(view, 'layer')
-	macos.msg_void1(layer, 'setBackgroundColor:', macos.msg_id(native_color(hex), 'CGColor'))
 }
 
 // native_set_box_background paints what a BoxStyle puts beneath its borders: the

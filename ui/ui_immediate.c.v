@@ -1399,6 +1399,9 @@ $if (android || linux || freebsd || openbsd || netbsd || dragonfly || solaris ||
 	}
 
 	// native_device_scale reports the backing-store pixel ratio.
+	// Native backends in some build configurations name this; the Linux C
+	// renderer reads scale() directly.
+	@[markused]
 	fn native_device_scale() f64 {
 		return scale()
 	}

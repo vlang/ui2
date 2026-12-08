@@ -166,15 +166,15 @@ pub fn handle_compiled_vml_event[T](mut model T, event_id string) !bool {
 			}
 		}
 	}
-	mut arguments := parts[4..]
-	if arguments.len == 2 && arguments[0] == compiled_vml_app_path_argument {
+	mut call_arguments := parts[4..]
+	if call_arguments.len == 2 && call_arguments[0] == compiled_vml_app_path_argument {
 		argument := v_lookup({
 			'app': v_value_from(model)
-		}, arguments[1], 0)!
-		arguments = [argument.string_value()]
+		}, call_arguments[1], 0)!
+		call_arguments = [argument.string_value()]
 	}
 	if action_name.len > 0 {
-		vml_dispatch_compiled[T](mut model, action_name, arguments)!
+		vml_dispatch_compiled[T](mut model, action_name, call_arguments)!
 	}
 	return true
 }

@@ -110,6 +110,8 @@ fn publish_menu_context(handler EventFn, app_name string, window voidptr) {
 
 // emit_menu_event sends a chosen row to the window's event handler, the same
 // channel a button tap arrives on.
+// Only the macOS and Windows menu backends call this.
+@[markused]
 fn emit_menu_event(id string) {
 	st := menu_state()
 	if id.len > 0 && voidptr(st.dispatch) != unsafe { nil } {
@@ -128,6 +130,8 @@ fn menu_window() voidptr {
 // menu_update_window replaces the native handle published by
 // publish_menu_context. Backends whose window only exists after the event
 // loop starts (AppKit) call it once the real window is created.
+// Only the macOS and Windows backends (and embed_test.v) replace the handle.
+@[markused]
 fn menu_update_window(window voidptr) {
 	mut st := menu_state()
 	st.window = window
@@ -147,6 +151,8 @@ pub fn native_window_handle() voidptr {
 // Backends call it once there is something to attach a menu to. The menu bar
 // is installed even when nothing was declared, because macOS still needs its
 // application menu.
+// Only the macOS and Windows menu backends call this.
+@[markused]
 fn install_declared_menus() {
 	st := menu_state()
 	native_set_menu_bar(st.menus)
