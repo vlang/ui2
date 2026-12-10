@@ -1,5 +1,10 @@
 # ui2
 
+> [!IMPORTANT]
+> This repository is archived. ui2 is now [vlang/ui](https://github.com/vlang/ui):
+> use `import ui` instead of `import ui2`. See the
+> [migration notes](https://github.com/vlang/ui#requirements) in its README.
+
 <img width="1508" height="1043" alt="image" src="https://github.com/user-attachments/assets/fb335b0a-ea55-4c66-8e69-b700f0a402d9" />
 
 
