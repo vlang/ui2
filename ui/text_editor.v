@@ -727,13 +727,37 @@ pub fn (mut e TextEditor) select_all() {
 }
 
 pub fn (mut e TextEditor) move_caret(delta int, extend bool) {
-	length := rune_len(e.text)
+	runes := e.text.runes()
+	e.selection.anchor = clamp_int(e.selection.anchor, 0, runes.len)
+	e.selection.caret = clamp_int(e.selection.caret, 0, runes.len)
 	if !extend && !e.selection.collapsed() {
 		start, end := e.selection.ordered()
-		e.set_caret(if delta < 0 { start } else { end })
+		target := if delta < 0 {
+			snap_grapheme_rune_in(runes, start, false)
+		} else {
+			snap_grapheme_rune_in(runes, end, true)
+		}
+		e.set_caret(target)
 		return
 	}
-	next := clamp_int(e.selection.caret + delta, 0, length)
+	mut next := e.selection.caret
+	if delta < 0 {
+		for remaining := delta; remaining < 0; remaining++ {
+			prev := prev_grapheme_rune_in(runes, next)
+			if prev == next {
+				break
+			}
+			next = prev
+		}
+	} else if delta > 0 {
+		for remaining := delta; remaining > 0; remaining-- {
+			step := next_grapheme_rune_in(runes, next)
+			if step == next {
+				break
+			}
+			next = step
+		}
+	}
 	if extend {
 		e.selection.caret = next
 		return
@@ -833,9 +857,11 @@ pub fn (mut e TextEditor) backspace() bool {
 	if e.selection.caret == 0 {
 		return false
 	}
-	caret := e.selection.caret
-	e.text = replace_rune_range(e.text, caret - 1, caret, '')
-	e.set_caret(caret - 1)
+	runes := e.text.runes()
+	start := prev_grapheme_rune_in(runes, e.selection.caret)
+	end := next_grapheme_rune_in(runes, start)
+	e.text = replace_rune_range(e.text, start, end, '')
+	e.set_caret(start)
 	return true
 }
 
@@ -845,13 +871,14 @@ pub fn (mut e TextEditor) delete_forward() bool {
 		e.replace_selection('')
 		return true
 	}
-	length := rune_len(e.text)
-	if e.selection.caret >= length {
+	runes := e.text.runes()
+	if e.selection.caret >= runes.len {
 		return false
 	}
-	caret := e.selection.caret
-	e.text = replace_rune_range(e.text, caret, caret + 1, '')
-	e.set_caret(caret)
+	end := next_grapheme_rune_in(runes, e.selection.caret)
+	start := prev_grapheme_rune_in(runes, end)
+	e.text = replace_rune_range(e.text, start, end, '')
+	e.set_caret(start)
 	return true
 }
 
